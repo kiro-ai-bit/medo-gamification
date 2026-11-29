@@ -66,7 +66,7 @@ It does NOT own: dose truth, schedules, outcome classification, missed-lock, sno
 ### 2.5 Inherited locked decisions
 
 - Runtime/framework: Node.js + TypeScript + Fastify + Drizzle ORM (`inherited:.scratch/medo-backend/issues/01-backend-runtime-framework.md@2026-11-20` — `jose`, `fastify-type-provider-zod` among locked libs).
-- Deployment/hosting: single AWS EC2 `t3.micro` + Docker Compose; frontend Vercel; `.env` local / SSM Parameter Store prod; Budget alert $25 (`inherited:…/02-deployment-model-hosting.md@2026-11-20`).
+- Deployment/hosting: single AWS EC2 `t3.small` + Docker Compose; frontend Vercel; `.env` local / SSM Parameter Store prod; Budget alert $25 (`inherited:…/02-deployment-model-hosting.md@2026-11-20`).
 - Database: self-hosted Postgres container, six logical DBs with per-service users, `drizzle-kit` migrations; `gamification_db` + own DB user (`inherited:…/03-database-technology.md@2026-11-21`).
 - Object storage: Cloudflare R2 — **not used by this service** (no file/photo storage; stated for completeness — `inherited:…/04-object-storage-provider.md@2026-11-21`).
 - API gateway: Caddy reverse proxy, explicit public-route table, per-service JWT verify, proxy-level CORS (`inherited:…/05-api-gateway-entry-point.md@2026-11-21`).
@@ -129,7 +129,7 @@ flowchart LR
 
 ### 4.1 Deployable unit & entry path
 
-Gamification runs as the `gamification` container in the single Docker Compose stack on the AWS EC2 `t3.micro` (region ap-south-1 recommended, confirmed at deploy), alongside the other five services and the shared Postgres container (`inherited:ticket-02@2026-11-20`, `ticket-03@2026-11-21`, `.scratch/medo-hld/issues/02-cicd-deploy-mechanism.md@2026-11-23`). Public traffic enters via `api.simmaps.com` → Caddy → explicit public-route table → `gamification` for its single public route (`inherited:ticket-05@2026-11-21`, `.scratch/medo-hld/issues/01-domain-selection.md@2026-11-22`). Service-to-service calls go direct on the Docker network with per-service JWTs. Deploys are manual SSH via `medo-infra` (`deploy.sh` health-gates + rollback) pulling git-SHA images from GHCR. The `@medo/eventing` consumer worker runs inside this same process — no worker service; the service embeds **zero** `node-cron` jobs (`scheduled-jobs.md@2026-11-21` — explicit zero-jobs row).
+Gamification runs as the `gamification` container in the single Docker Compose stack on the AWS EC2 `t3.small` (region ap-southeast-2 (confirmed at deploy 2026-11-27)), alongside the other five services and the shared Postgres container (`inherited:ticket-02@2026-11-20`, `ticket-03@2026-11-21`, `.scratch/medo-hld/issues/02-cicd-deploy-mechanism.md@2026-11-23`). Public traffic enters via `api.simmaps.com` → Caddy → explicit public-route table → `gamification` for its single public route (`inherited:ticket-05@2026-11-21`, `.scratch/medo-hld/issues/01-domain-selection.md@2026-11-22`). Service-to-service calls go direct on the Docker network with per-service JWTs. Deploys are manual SSH via `medo-infra` (`deploy.sh` health-gates + rollback) pulling git-SHA images from GHCR. The `@medo/eventing` consumer worker runs inside this same process — no worker service; the service embeds **zero** `node-cron` jobs (`scheduled-jobs.md@2026-11-21` — explicit zero-jobs row).
 
 ### 4.2 Boundary statement
 
@@ -148,7 +148,7 @@ FIG-GAM-02: topology position
 
 ```mermaid
 flowchart TB
-    subgraph EC2["AWS EC2 t3.micro — Docker Compose"]
+    subgraph EC2["AWS EC2 t3.small — Docker Compose"]
         CADDY[Caddy :443<br/>public-route table]
         subgraph SVC["backend services (Docker network)"]
             GAM[Gamification]
@@ -497,7 +497,7 @@ No new security choice beyond HD records — nothing flagged for approval.
 
 ### 12.1 Runtime & platform binding
 
-Node.js + TypeScript + Fastify + Drizzle (`inherited:ticket-01@2026-11-20`); `gamification` container in the shared Docker Compose stack on AWS EC2 `t3.micro` (ap-south-1 recommended) with five peer services + one Postgres container hosting `gamification_db` among six logical DBs (`inherited:ticket-02/03@2026-11-20/21`). Frontend on Vercel at `app.simmaps.com` (`inherited:.scratch/medo-hld/issues/01-domain-selection.md@2026-11-22`).
+Node.js + TypeScript + Fastify + Drizzle (`inherited:ticket-01@2026-11-20`); `gamification` container in the shared Docker Compose stack on AWS EC2 `t3.small` (ap-southeast-2) with five peer services + one Postgres container hosting `gamification_db` among six logical DBs (`inherited:ticket-02/03@2026-11-20/21`). Frontend on Vercel at `app.simmaps.com` (`inherited:.scratch/medo-hld/issues/01-domain-selection.md@2026-11-22`).
 
 ### 12.2 Entry path & network position
 
@@ -522,7 +522,7 @@ Single instance per service; RAM footprint class **smallest of all services** �
 
 | Assumption | Owner | Revisit trigger |
 |---|---|---|
-| Region ap-south-1 confirmed at AWS deploy | user | EC2 provisioning |
+| Region ap-southeast-2 confirmed at AWS deploy | user | EC2 provisioning |
 | Elastic IP reserved for stable `api.simmaps.com` A-record | user | DNS cutover (`inherited:ticket-01` carried note) |
 | Cloudflare free-tier front layer deferred to V2 | user | V2 planning |
 | Vercel preview deploys have no login in v1 | user | first preview needing auth |
@@ -536,7 +536,7 @@ Single instance per service; RAM footprint class **smallest of all services** �
 
 ## 13. Scalability, performance and capacity
 
-Cited envelope (`platform-quality-baseline.md#load-envelope@2026-11-21`): <50 concurrent users, <5k dose events/day, <10k catalog entries, single `t3.micro` sizing. Latency classes (`#latency-targets`): public reads <300 ms p95 (the single gamification route — includes check-link call absorbed by ≤15 s cache), internal <200 ms p95 at service boundary (consumed doses/check-link reads must stay cheap for their providers); consume→persist recompute p95 < 500 ms per event at envelope (NFR-GAM-01).
+Cited envelope (`platform-quality-baseline.md#load-envelope@2026-11-21`): <50 concurrent users, <5k dose events/day, <10k catalog entries, single `t3.small` sizing. Latency classes (`#latency-targets`): public reads <300 ms p95 (the single gamification route — includes check-link call absorbed by ≤15 s cache), internal <200 ms p95 at service boundary (consumed doses/check-link reads must stay cheap for their providers); consume→persist recompute p95 < 500 ms per event at envelope (NFR-GAM-01).
 
 Gamification's position in the envelope — the platform's smallest write surface:
 
